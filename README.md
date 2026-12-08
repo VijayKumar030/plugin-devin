@@ -57,6 +57,31 @@ is classified by `rules/aidlc-routing.md` and routed to exactly one stage and
 one agent — no silent rerouting. Stage `lead_agent` in
 `aidlc-core/stages/INDEX.md` always wins over intent matching.
 
+## Flow layout
+
+```
+user request
+     │
+     ├─ /aidlc-plugin:<agent> ──────────► agents/<agent>.md ──► stage work
+     ├─ /aidlc-plugin:lifecycle ────────► all 33 stages (INDEX order)
+     └─ plain request ──► aidlc skill ──► rules/aidlc-routing.md
+                                              │
+                                    stage + lead_agent (INDEX.md)
+                                              │
+                          ┌───────────────────┼───────────────────┐
+                          ▼                   ▼                   ▼
+                   stage file          protocols +          gates/README +
+                   (frontmatter)      knowledge/<agent>      sensors
+                          │                   │                   │
+                          └───────────────────┼───────────────────┘
+                                              ▼
+                                    review → sensors → artifacts
+                                              │
+                                       approval gate (HARD STOP)
+                                              │
+                                    aidlc/aidlc-state.md + audit.md
+```
+
 ## Environment compatibility
 
 - **Devin CLI / Desktop (local):** the 14 `agents/*.md` profiles load as
