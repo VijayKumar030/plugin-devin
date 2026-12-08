@@ -57,6 +57,82 @@ is classified by `rules/aidlc-routing.md` and routed to exactly one stage and
 one agent — no silent rerouting. Stage `lead_agent` in
 `aidlc-core/stages/INDEX.md` always wins over intent matching.
 
+## How the workflow goes
+
+The AI-DLC lifecycle is a gated pipeline of **33 stages** across five phases,
+defined in `aidlc-core/stages/INDEX.md`. Every stage has a `lead_agent`,
+optional `support_agents`, a `reviewer`, `sensors`, `requires_stage`
+prerequisites, `consumes`/`produces` artifacts, and an approval gate. A stage
+never starts before its prerequisites are done, and the run **hard-stops at
+every gate** until you approve.
+
+```
+request
+  │
+  ├─ explicit command? ──► /aidlc-plugin:<agent>      (one agent, no reroute)
+  ├─ /aidlc-plugin:lifecycle ──► all 33 stages, scope-filtered
+  └─ plain SDLC request ──► aidlc conductor ──► routing rule ──► 1 stage + 1 agent
+```
+
+### Phase 1 — Initialization (stages 1–3, always run)
+
+`workspace-scaffold` → `workspace-detection` → `state-init`. Detects or creates
+the `aidlc/` workspace in your project and initializes state + audit files.
+
+### Phase 2 — Ideation (stages 4–10)
+
+`intent-capture` (product agent; architect + product-lead support) →
+`market-research` (conditional) → `feasibility` (architect; AWS + compliance
+support) → `scope-definition` (**always** — picks the scope:
+`aidlc-classic`/`mvp`/`feature`/`bugfix`/…) → `team-formation` (conditional) →
+`rough-mockups` (design) → `approval-handoff` (delivery). **Gate: initiative
+approval** before inception begins.
+
+### Phase 3 — Inception (stages 11–19)
+
+`reverse-engineering` (conditional, brownfield) → `practices-discovery`
+(pipeline-deploy lead, subagent mode) → `requirements-analysis` (product,
+product-lead review) → `user-stories` (mob ensemble: product + design +
+developer + quality) → `refined-mockups` → `domain-design` (architect,
+architecture-reviewer) → `units-generation` (architect, reviewer) →
+`contract-design` (architect + AWS) → `delivery-planning` (delivery).
+Each stage loads its protocols, knowledge docs, gate sensors, produces its
+artifacts, and stops at its gate.
+
+### Phase 4 — Construction (stages 20–26, per unit-of-work)
+
+For each unit: `functional-design` → `nfr-requirements` → `nfr-design` →
+`infrastructure-design` (AWS lead) → `code-generation` (developer, subagent
+mode) → `build-and-test` (quality) → `ci-pipeline` (conditional). Engineers,
+DevSecOps, compliance and quality sensors run throughout; the
+architecture-reviewer reviews design stages. Construction uses
+checkpoints and waves per `stage-protocol-construction.md`.
+
+### Phase 5 — Operation (stages 27–33, conditional)
+
+`deployment-pipeline` → `environment-provisioning` (AWS) →
+`deployment-execution` → `observability-setup` (operations) →
+`incident-response` → `performance-validation` (quality) →
+`feedback-optimization` (operations). Feedback loops can send work back to
+earlier stages via `stage-protocol-loopback.md`.
+
+### Cross-cutting rules that always apply
+
+- **Scope filtering** — a stage whose `scopes:` list excludes your scope, or
+  whose `condition:` doesn't hold, is skipped *with a one-line notice* —
+  never silently.
+- **Reviewers** — where `reviewer:` is set (e.g. product-lead on requirements,
+  architecture-reviewer on design), the artifact is reviewed up to
+  `reviewer_max_iterations` before the gate.
+- **Sensors** — claim-sources, required-sections, upstream-coverage, linter,
+  type-check and traceability sensors check outputs; blocking findings must be
+  fixed or explicitly overridden by you.
+- **Bookkeeping** — `aidlc/aidlc-state.md` tracks stage status;
+  `aidlc/audit.md` logs every gate decision.
+- **Knowledge/memory** — agents read `aidlc-core/knowledge/<agent>/` and
+  `knowledge/aidlc-shared/` plus `knowledge/memory/` phase notes so context
+  carries across sessions and stages.
+
 ## Environment compatibility
 
 - **Devin CLI / Desktop (local):** the 14 `agents/*.md` profiles load as
